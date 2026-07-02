@@ -1,0 +1,712 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Manglam BDL — Scroll Experience</title>
+  <!-- elegant high-contrast serif for the hero word (matches the reference) -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:wght@500;600;700&display=swap" rel="stylesheet">
+  <style>
+    /* ---------- Dropped font: Organetto Sans ---------- */
+    @font-face {
+      font-family: "Organetto";
+      src: url("Organetto-Sans-Font-Family/Demo_Fonts/Fontspring-DEMO-organetto-light.otf") format("opentype");
+      font-weight: 300;
+      font-display: swap;
+    }
+    @font-face {
+      font-family: "Organetto";
+      src: url("Organetto-Sans-Font-Family/Demo_Fonts/Fontspring-DEMO-organetto-regular.otf") format("opentype");
+      font-weight: 400;
+      font-display: swap;
+    }
+    @font-face {
+      font-family: "Organetto";
+      src: url("Organetto-Sans-Font-Family/Demo_Fonts/Fontspring-DEMO-organetto-bold.otf") format("opentype");
+      font-weight: 700;
+      font-display: swap;
+    }
+    @font-face {
+      font-family: "Organetto";
+      src: url("Organetto-Sans-Font-Family/Demo_Fonts/Fontspring-DEMO-organetto-ultrabold.otf") format("opentype");
+      font-weight: 800;
+      font-display: swap;
+    }
+
+    :root {
+      --ink: #1b2a6b;      /* logo blue  */
+      --accent: #c8102e;   /* logo red   */
+      --gold: #e8b15a;
+    }
+
+    * { margin: 0; padding: 0; box-sizing: border-box; }
+
+    html { scroll-behavior: auto; }   /* JS handles smoothing; CSS smooth would fight it */
+
+    body {
+      font-family: "Organetto", "Segoe UI", system-ui, sans-serif;
+      background: #f4f4f4;
+      color: #1b1b1b;
+      -webkit-font-smoothing: antialiased;
+    }
+
+    /* ---------- Scroll-scrub frame section ---------- */
+    .frames {
+      position: relative;
+      height: 1100vh;           /* scroll distance = animation length */
+      background: #ffffff;
+    }
+
+    .frames__sticky {
+      position: sticky;
+      top: 0;
+      height: 100vh;
+      width: 100%;
+      overflow: hidden;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+
+    .frames__canvas {
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+      display: block;
+    }
+    /* particle/grain layer for the hero word build */
+    .grain-canvas {
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      z-index: 6;            /* above frames + sun, below the text lockups (z 10) */
+      pointer-events: none;
+    }
+
+    /* loading state */
+    .loader {
+      position: absolute;
+      inset: 0;
+      display: flex;
+      flex-direction: column;
+      gap: 18px;
+      align-items: center;
+      justify-content: center;
+      background: #fff;
+      z-index: 20;
+      transition: opacity .6s ease;
+    }
+    .loader.hide { opacity: 0; pointer-events: none; }
+    .loader__bar {
+      width: 220px; height: 3px;
+      background: #e6e6e6; border-radius: 99px; overflow: hidden;
+    }
+    .loader__fill {
+      height: 100%; width: 0%;
+      background: linear-gradient(90deg, var(--ink), var(--accent));
+      transition: width .2s ease;
+    }
+    .loader__txt {
+      font-size: 12px; letter-spacing: .28em; text-transform: uppercase;
+      color: #9aa0ab;
+    }
+
+    /* final reveal text */
+    .welcome {
+      position: absolute;
+      left: 50%; top: 50%;
+      transform: translate(-50%, -42%);
+      text-align: center;
+      z-index: 10;
+      opacity: 0;
+      transition: opacity .8s ease, transform .8s ease;
+      padding: 0 24px;
+    }
+    .welcome.is-visible {
+      opacity: 1;
+      transform: translate(-50%, -50%);
+    }
+
+    /* ---- realistic white sun + rays (independent layer) ---- */
+    .sun {
+      position: absolute;
+      inset: 0;
+      z-index: 4;             /* above frames, below the text (z-index 10) */
+      pointer-events: none;
+      opacity: 0;
+      transition: opacity .8s ease;
+    }
+    .sun.is-visible { opacity: 1; }
+    /* soft white bloom / sun core */
+    .sun::before {
+      content: "";
+      position: absolute;
+      left: 50%; top: 56%;
+      transform: translate(-50%, -50%);
+      width: min(120vw, 1400px);
+      height: min(120vw, 1400px);
+      pointer-events: none;
+      background:
+        radial-gradient(ellipse 60% 45% at center,
+          rgba(255,255,255,.78)  0%,
+          rgba(255,253,247,.55) 12%,
+          rgba(255,247,228,.30) 30%,
+          rgba(255,242,214,.10) 48%,
+          rgba(255,240,210,0)   66%);
+      filter: blur(8px);
+    }
+    /* volumetric light rays radiating from the sun */
+    .sun::after {
+      content: "";
+      position: absolute;
+      left: 50%; top: 56%;
+      transform: translate(-50%, -50%);
+      width: min(130vw, 1500px);
+      height: min(130vw, 1500px);
+      pointer-events: none;
+      background:
+        repeating-conic-gradient(from 0deg at 50% 50%,
+          rgba(255,255,255,0)   0deg,
+          rgba(255,255,255,0)   3.2deg,
+          rgba(255,255,255,.20) 5deg,
+          rgba(255,255,255,0)   6.8deg,
+          rgba(255,255,255,0)   10deg);
+      -webkit-mask: radial-gradient(circle at center,
+          transparent 4%, #000 16%, transparent 60%);
+      mask: radial-gradient(circle at center,
+          transparent 4%, #000 16%, transparent 60%);
+      mix-blend-mode: screen;
+      opacity: .22;
+      animation: sunspin 140s linear infinite;
+    }
+    @keyframes sunspin {
+      from { transform: translate(-50%, -50%) rotate(0deg); }
+      to   { transform: translate(-50%, -50%) rotate(360deg); }
+    }
+    /* second lockup anchored to the right-side area */
+    .welcome--right {
+      left: 75%;
+      top: 46%;
+    }
+
+    /* ===== second lockup: ring + MOVE THE WORLD ===== */
+    .quote2 {
+      position: relative;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 10px;
+      padding: 56px 110px;
+      --g2: #b07412;                 /* gold for word / ring / sparkles */
+      --g2-ink: #6f4a16;             /* darker brown for the small caps */
+    }
+    /* thin ring: white at top fading to gold at the bottom */
+    .ring {
+      position: absolute;
+      left: 50%; top: 50%;
+      width: clamp(300px, 34vw, 470px);
+      aspect-ratio: 1;
+      transform: translate(-50%, -50%);
+      pointer-events: none;
+      background: linear-gradient(180deg,
+        rgba(255,255,255,.95) 0%,
+        rgba(255,251,238,.55) 26%,
+        rgba(176,116,18,.5) 72%,
+        rgba(176,116,18,.62) 100%);
+      /* 1px circular stroke only — transparent past the edge so no square corners */
+      -webkit-mask: radial-gradient(circle closest-side,
+        transparent calc(100% - 1.5px), #000 calc(100% - 1.5px) 100%, transparent 100%);
+              mask: radial-gradient(circle closest-side,
+        transparent calc(100% - 1.5px), #000 calc(100% - 1.5px) 100%, transparent 100%);
+    }
+    .q2-eyebrow,
+    .q2-divider {
+      font-family: "Organetto", "Segoe UI", sans-serif;
+      font-weight: 400;
+      text-transform: uppercase;
+      letter-spacing: .34em;
+      font-size: clamp(.62rem, 1.3vw, .95rem);
+      color: var(--g2-ink);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding-left: .34em;
+      white-space: nowrap;
+    }
+    .q2-word {
+      font-family: "Cormorant Garamond", Georgia, serif;
+      font-weight: 600;
+      font-size: clamp(2.2rem, 5.6vw, 4.4rem);
+      line-height: .96;
+      text-transform: uppercase;
+      text-align: center;
+      white-space: nowrap;          /* keep "THE WORLD" on one line */
+      margin: 2px 0;
+      background: linear-gradient(180deg, #e2ad44 0%, #c8902f 55%, #b07412 100%);
+      -webkit-background-clip: text;
+      background-clip: text;
+      color: transparent;
+    }
+    .q2-top,
+    .q2-divider { gap: 14px; }
+    .q2-rule {
+      width: clamp(22px, 4vw, 54px);
+      height: 1px;
+      background: currentColor;
+      opacity: .55;
+    }
+    .q2-top { color: var(--g2); }
+    .q2-spark {
+      color: var(--g2);
+      font-size: clamp(12px, 1.4vw, 18px);
+      line-height: 1;
+    }
+    .q2-bottom { margin-top: 2px; }
+
+    /* editorial gold lockup: FOR THE / Life / YOU ARE BUILDING */
+    .quote {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 6px;
+      --gold-deep: #8a5a1c;     /* warm brown-gold for the small caps */
+    }
+    .quote__spark {
+      font-size: clamp(14px, 1.6vw, 22px);
+      color: #6f4a18;
+      line-height: 1;
+      opacity: .9;
+    }
+    .quote__eyebrow,
+    .quote__sub {
+      font-family: "Organetto", "Segoe UI", sans-serif;
+      font-weight: 400;
+      text-transform: uppercase;
+      letter-spacing: .42em;
+      color: var(--gold-deep);
+      font-size: clamp(.7rem, 1.5vw, 1.15rem);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding-left: .42em;         /* offset trailing letter-spacing to re-center */
+    }
+    .quote__rule {
+      width: clamp(28px, 5vw, 70px);
+      height: 1px;
+      background: currentColor;
+      opacity: .65;
+      margin: 0 18px;
+    }
+    /* bottom flourish: short rules flanking the sparkle */
+    .quote__divider {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      color: var(--gold-deep);
+      margin-top: 2px;
+    }
+    .quote__rule--sm {
+      width: clamp(18px, 3vw, 46px);
+      margin: 0 14px;
+    }
+    .quote__word {
+      font-family: "Cormorant Garamond", Georgia, serif;
+      font-weight: 600;
+      font-size: clamp(4.5rem, 16vw, 13rem);
+      line-height: .9;
+      letter-spacing: .01em;
+      text-transform: uppercase;
+      margin: -2px 0;
+      /* sampled directly from the reference: rich gold, darker top -> brighter
+         bottom (the sun lights the letters from behind) */
+      /* opacity is driven by JS — grains assemble, then crossfade to this text */
+      opacity: 0;
+      background: linear-gradient(180deg, #f6b12e 0%, #f9b93e 50%, #fdd86f 100%);
+      -webkit-background-clip: text;
+      background-clip: text;
+      color: transparent;
+    }
+
+  </style>
+</head>
+<body>
+
+  <!-- Scroll-scrubbed frame sequence -->
+  <section class="frames" id="frames">
+    <div class="frames__sticky">
+      <canvas class="frames__canvas" id="frameCanvas"></canvas>
+      <!-- grain/particle layer that builds the hero word -->
+      <canvas class="grain-canvas" id="grainCanvas"></canvas>
+
+      <!-- sun glow + rays -->
+      <div class="sun" id="sun"></div>
+
+      <!-- hero lockup over the sun glow -->
+      <div class="welcome" id="welcome">
+        <div class="quote">
+          <span class="quote__spark">&#10022;</span>
+          <div class="quote__eyebrow"><span class="quote__rule"></span>For the<span class="quote__rule"></span></div>
+          <h2 class="quote__word" id="heroWord">Life</h2>
+          <div class="quote__sub">You are building</div>
+          <div class="quote__divider"><span class="quote__rule quote__rule--sm"></span><span class="quote__spark">&#10022;</span><span class="quote__rule quote__rule--sm"></span></div>
+        </div>
+      </div>
+
+      <!-- second text: reference2 lockup, right side -->
+      <div class="welcome welcome--right" id="welcome2">
+        <div class="quote2">
+          <span class="ring"></span>
+          <div class="q2-top"><span class="q2-rule"></span><span class="q2-spark">&#10022;</span><span class="q2-rule"></span></div>
+          <div class="q2-eyebrow">For the ones you&rsquo;d</div>
+          <h2 class="q2-word">Move<br>the world</h2>
+          <div class="q2-divider"><span class="q2-rule"></span><span>For</span><span class="q2-rule"></span></div>
+          <span class="q2-spark q2-bottom">&#10022;</span>
+        </div>
+      </div>
+
+      <!-- preloader -->
+      <div class="loader" id="loader">
+        <div class="loader__txt">Loading Experience</div>
+        <div class="loader__bar"><div class="loader__fill" id="loaderFill"></div></div>
+      </div>
+    </div>
+  </section>
+
+  <script>
+    (function () {
+      // ---- Config ----
+      // Sequences play back-to-back as one continuous scroll
+      const SEQUENCES = [
+        { folder: "New1", count: 121 },
+        { folder: "New2", count: 121 },
+        { folder: "New3", count: 121 },
+        { folder: "New4", count: 121 },
+        { folder: "New5", count: 121 },
+      ];
+      // Flatten into one ordered list of frame URLs
+      const FRAME_URLS = SEQUENCES.flatMap((s) =>
+        Array.from({ length: s.count }, (_, i) =>
+          `${s.folder}/${String(i + 1).padStart(5, "0")}.jpg`
+        )
+      );
+      const FRAME_COUNT = FRAME_URLS.length;
+      const PATH = (i) => FRAME_URLS[i - 1];
+
+      const canvas = document.getElementById("frameCanvas");
+      const ctx = canvas.getContext("2d");
+      const section = document.getElementById("frames");
+      const loader = document.getElementById("loader");
+      const loaderFill = document.getElementById("loaderFill");
+      const welcome = document.getElementById("welcome");
+      const welcome2 = document.getElementById("welcome2");
+      const sun = document.getElementById("sun");
+      const grainCanvas = document.getElementById("grainCanvas");
+      const gctx = grainCanvas.getContext("2d");
+      const heroWord = document.getElementById("heroWord");
+      const images = new Array(FRAME_COUNT);
+
+      // Frame4 image N (1-based) maps to absolute index (96 + N),
+      // since Frame2 occupies indices 0..96.
+      const F4 = (n) => 96 + n;          // Frame4 image -> absolute index
+      let loaded = 0;
+      let imgW = 1920, imgH = 1080;
+      let currentFrame = -1;     // last drawn (integer) frame
+      let displayFrame = 0;      // smoothed frame position
+      let targetFrame = 0;       // scroll-driven target
+      let rafId = null;
+      let ready = false;
+      const SMOOTH = 0.28;       // 0..1 — lower = smoother/slower catch-up
+
+      // ---- High-DPI canvas sizing with cover-fit drawing ----
+      function resizeCanvas() {
+        const dpr = Math.min(window.devicePixelRatio || 1, 2);
+        canvas.width = canvas.clientWidth * dpr;
+        canvas.height = canvas.clientHeight * dpr;
+        grainCanvas.width = grainCanvas.clientWidth * dpr;
+        grainCanvas.height = grainCanvas.clientHeight * dpr;
+        buildGrainTargets();
+        drawFrame(currentFrame < 0 ? 0 : currentFrame, true);
+      }
+
+      const lerp = (a, b, t) => a + (b - a) * t;
+      const clamp01 = (v) => (v < 0 ? 0 : v > 1 ? 1 : v);
+
+      // ===== Grain / particle builder for "LIFE" (very small golden grains) =====
+      const DPR = () => Math.min(window.devicePixelRatio || 1, 2);
+      const GOLD_TOP = [228, 150, 22];    // rich deep gold (top)
+      const GOLD_BOT = [243, 188, 56];    // saturated gold (bottom)
+      let grains = [];
+      let grainsReady = false;
+      let builtTop = NaN;          // viewport-Y the grains were last built for
+      let gtime = 0;               // ever-increasing clock for the wave motion
+
+      function buildGrainTargets() {
+        grainsReady = false;
+        const rect = heroWord.getBoundingClientRect();
+        if (rect.width < 4 || rect.height < 4) return;
+        const dpr = DPR();
+        builtTop = rect.top;        // remember the position these targets assume
+
+        const ow = Math.round(rect.width);
+        const oh = Math.round(rect.height);
+        const oc = document.createElement("canvas");
+        oc.width = ow; oc.height = oh;
+        const octx = oc.getContext("2d");
+        octx.fillStyle = "#fff";
+        octx.textAlign = "center";
+        octx.textBaseline = "alphabetic";
+        // sample at the element's real font-size + letter-spacing so the grains
+        // are identical in size to the solid text
+        const cs = getComputedStyle(heroWord);
+        const fs = parseFloat(cs.fontSize) || oh;
+        octx.font = `600 ${fs}px "Cormorant Garamond", Georgia, serif`;
+        try { octx.letterSpacing = (0.01 * fs) + "px"; } catch (e) {}
+        const txt = (heroWord.textContent || "Life").toUpperCase();
+        // place the offscreen text at the SAME baseline the browser uses, so the
+        // grains land exactly on the solid letters (not shifted up)
+        const m = octx.measureText(txt);
+        const asc = m.fontBoundingBoxAscent || m.actualBoundingBoxAscent || fs * 0.8;
+        const desc = m.fontBoundingBoxDescent || m.actualBoundingBoxDescent || fs * 0.2;
+        const baseY = (oh - (asc + desc)) / 2 + asc;
+        octx.fillText(txt, ow / 2, baseY);
+
+        const data = octx.getImageData(0, 0, ow, oh).data;
+        // very dense, very small grains (high quantity)
+        let step = Math.max(1, Math.round(Math.min(ow, oh) / 440));
+        let pts = [];
+        for (let y = 0; y < oh; y += step)
+          for (let x = 0; x < ow; x += step)
+            if (data[(y * ow + x) * 4 + 3] > 120) pts.push([x, y]);
+        const CAP = 40000;
+        if (pts.length > CAP) pts = pts.filter(() => Math.random() < CAP / pts.length);
+
+        const cenX = (rect.left + ow / 2) * dpr;     // word centre (gather point)
+        const cenY = (rect.top + oh / 2) * dpr;
+        const clusterR = Math.min(ow, oh) * dpr * 0.34;
+
+        grains = pts.map(([x, y]) => {
+          const tx = (rect.left + x) * dpr;
+          const ty = (rect.top + y) * dpr;
+          const fy = y / oh;
+          const col = [
+            Math.round(lerp(GOLD_TOP[0], GOLD_BOT[0], fy)),
+            Math.round(lerp(GOLD_TOP[1], GOLD_BOT[1], fy)),
+            Math.round(lerp(GOLD_TOP[2], GOLD_BOT[2], fy)),
+          ];
+          // two-stage motion: grains first fly into the CENTRE (gather as a blob)
+          // then spread outward into their letter positions
+          const ang = Math.random() * Math.PI * 2;
+          const dist = (180 + Math.random() * 320) * dpr;
+          const ox = cenX + Math.cos(ang) * dist;
+          const oy = cenY + Math.sin(ang) * dist;
+          const cgx = cenX + (Math.random() - 0.5) * clusterR;   // gather position
+          const cgy = cenY + (Math.random() - 0.5) * clusterR;
+          const delay = Math.random() * 0.12;
+          return {
+            tx, ty, ox, oy, cgx, cgy, delay,
+            size: (0.35 + Math.random() * 0.55) * dpr,   // tiny grains
+            col: `rgb(${col[0]},${col[1]},${col[2]})`,
+            // wave motion: phase travels across the word (coherent wave) + random
+            ph: x * 0.045 + y * 0.02 + Math.random() * 1.2,
+            ph2: y * 0.045 + Math.random() * 1.2,
+            amp: (1.3 + Math.random() * 2.4) * dpr,
+          };
+        });
+        grainsReady = true;
+      }
+
+      // hero timeline (absolute frame indices): assemble -> crossfade -> hold -> disperse
+      const HERO = { a0: 88, a1: 112, x0: 112, x1: 122, h1: 144, y1: 154, d1: 160 };
+
+      function grainBuild(f) {
+        if (f < HERO.a0 || f > HERO.d1) return 0;
+        if (f < HERO.a1) return clamp01((f - HERO.a0) / (HERO.a1 - HERO.a0));
+        if (f <= HERO.y1) return 1;
+        return clamp01(1 - (f - HERO.y1) / (HERO.d1 - HERO.y1));
+      }
+      function solidOpacity(f) {
+        if (f < HERO.x0) return 0;
+        if (f < HERO.x1) return clamp01((f - HERO.x0) / (HERO.x1 - HERO.x0));
+        if (f <= HERO.h1) return 1;
+        if (f <= HERO.y1) return clamp01(1 - (f - HERO.h1) / (HERO.y1 - HERO.h1));
+        return 0;
+      }
+
+      let lastSolid = -1;
+      function drawGrains(f) {
+        gctx.clearRect(0, 0, grainCanvas.width, grainCanvas.height);
+        const solid = solidOpacity(f);
+        if (solid !== lastSolid) { heroWord.style.opacity = solid; lastSolid = solid; }
+        const b = grainBuild(f);
+        const gOpac = 1 - solid;            // grains hide as the solid text appears
+        if (b <= 0.001 || gOpac <= 0.001) return;
+        // (re)build targets using the word's CURRENT pinned position — the Spline
+        // hero pushes "LIFE" far down the page, so the load-time rect is stale
+        const r = heroWord.getBoundingClientRect();
+        if (r.width > 4 && (!grainsReady || Math.abs(r.top - builtTop) > 2)) buildGrainTargets();
+        if (!grainsReady) return;
+        gtime += 1;                          // advance the wave clock each frame
+        const dpr = DPR();
+        for (let i = 0; i < grains.length; i++) {
+          const p = grains[i];
+          const prog = clamp01(b * 1.4 - p.delay);
+          // STAGE 1 (prog 0 -> .5): origin -> centre gather blob
+          // STAGE 2 (prog .5 -> 1): centre -> letter target
+          let bx, by, formed;
+          if (prog < 0.5) {
+            const t = 1 - Math.pow(1 - prog / 0.5, 3);
+            bx = p.ox + (p.cgx - p.ox) * t;
+            by = p.oy + (p.cgy - p.oy) * t;
+            formed = 0;
+          } else {
+            const t = 1 - Math.pow(1 - (prog - 0.5) / 0.5, 3);
+            bx = p.cgx + (p.tx - p.cgx) * t;
+            by = p.cgy + (p.ty - p.cgy) * t;
+            formed = t;                       // shimmer grows as it lands
+          }
+          const wx = Math.sin(gtime * 0.05 + p.ph) * p.amp * formed;
+          const wy = Math.cos(gtime * 0.055 + p.ph2) * p.amp * formed;
+          // clean golden grain (no dark shadow — keeps the gold pure)
+          gctx.globalAlpha = clamp01(prog * 3) * gOpac;   // fade in as it moves
+          gctx.fillStyle = p.col;
+          gctx.fillRect(bx + wx, by + wy, p.size, p.size);
+        }
+        gctx.globalAlpha = 1;
+      }
+
+      function drawFrame(index, force) {
+        index = Math.max(0, Math.min(FRAME_COUNT - 1, index));
+        if (index === currentFrame && !force) return;
+        const img = images[index];
+        if (!img || !img.complete) return;
+        currentFrame = index;
+
+        const cw = canvas.width, ch = canvas.height;
+        const ir = img.width / img.height;
+        const cr = cw / ch;
+        let dw, dh, dx, dy;
+        if (cr > ir) { dw = cw; dh = cw / ir; dx = 0; dy = (ch - dh) / 2; }
+        else { dh = ch; dw = ch * ir; dy = 0; dx = (cw - dw) / 2; }
+        ctx.clearRect(0, 0, cw, ch);
+        ctx.drawImage(img, dx, dy, dw, dh);
+      }
+
+      // ---- Scroll → frame mapping ----
+      function getProgress() {
+        const rect = section.getBoundingClientRect();
+        const scrollable = section.offsetHeight - window.innerHeight;
+        const scrolled = Math.min(Math.max(-rect.top, 0), scrollable);
+        return scrollable > 0 ? scrolled / scrollable : 0;
+      }
+
+      function syncTarget() {
+        const p = getProgress();
+        targetFrame = p * (FRAME_COUNT - 1);
+
+        // reveal "Welcome to Manglam" from Frame2 image 00090.png (index 89)
+        // and fade it out at Frame4 image 00060.png (index 156)
+        const f = targetFrame; // 0-based frame index across the whole sequence
+
+        // sun glow + rays
+        sun.classList.toggle("is-visible", f >= 88 && f <= 156);
+
+        // hero lockup: Frame2 00090 -> Frame4 00060
+        welcome.classList.toggle("is-visible", f >= 89 && f <= 155);
+
+        // subtitle: from Frame4 00065 to the end
+        welcome2.classList.toggle("is-visible", f >= F4(65));
+      }
+
+      // continuous render loop — smoothly eases the displayed frame
+      // toward the scroll target so scrubbing feels fluid, not steppy
+      function tick() {
+        displayFrame = lerp(displayFrame, targetFrame, SMOOTH);
+        if (Math.abs(targetFrame - displayFrame) < 0.01) displayFrame = targetFrame;
+        drawFrame(Math.round(displayFrame));
+        drawGrains(displayFrame);
+        rafId = requestAnimationFrame(tick);
+      }
+
+      function onScroll() {
+        syncTarget();
+      }
+
+      // ---- Preload all frames ----
+      function preload() {
+        for (let i = 0; i < FRAME_COUNT; i++) {
+          const img = new Image();
+          img.src = PATH(i + 1);
+          img.onload = img.onerror = () => {
+            loaded++;
+            const pct = Math.round((loaded / FRAME_COUNT) * 100);
+            loaderFill.style.width = pct + "%";
+            if (i === 0) { imgW = img.width || imgW; imgH = img.height || imgH; }
+            if (loaded === FRAME_COUNT) onReady();
+          };
+          images[i] = img;
+        }
+      }
+
+      function onReady() {
+        ready = true;
+        loader.classList.add("hide");
+        resizeCanvas();
+        syncTarget();
+        displayFrame = targetFrame;
+        if (!rafId) tick();
+      }
+
+      // ---- Init ----
+      window.addEventListener("resize", resizeCanvas);
+      window.addEventListener("scroll", onScroll, { passive: true });
+      if (document.fonts && document.fonts.ready) {
+        document.fonts.ready.then(buildGrainTargets);
+      }
+      resizeCanvas();
+      preload();
+    })();
+
+    // ---- Smooth (inertia) page scrolling ----
+    (function () {
+      // pointer-fine only — leave native touch/trackpad-momentum scrolling alone
+      if (!window.matchMedia || !window.matchMedia("(pointer: fine)").matches) return;
+
+      const EASE = 0.09;        // lower = more glide
+      let target = window.scrollY || 0;
+      let current = target;
+      let running = false;
+
+      const maxScroll = () =>
+        document.documentElement.scrollHeight - window.innerHeight;
+
+      function onWheel(e) {
+        e.preventDefault();
+        target = Math.min(Math.max(target + e.deltaY, 0), maxScroll());
+        if (!running) { running = true; requestAnimationFrame(loop); }
+      }
+
+      function loop() {
+        current += (target - current) * EASE;
+        if (Math.abs(target - current) < 0.4) {
+          current = target;
+          running = false;
+        }
+        window.scrollTo(0, current);
+        if (running) requestAnimationFrame(loop);
+      }
+
+      // keep target in sync when scroll happens by other means (keys, bar, resize)
+      function resync() {
+        if (!running) { target = window.scrollY; current = target; }
+      }
+
+      window.addEventListener("wheel", onWheel, { passive: false });
+      window.addEventListener("resize", resync);
+      window.addEventListener("keydown", () => requestAnimationFrame(resync));
+    })();
+  </script>
+</body>
+</html>

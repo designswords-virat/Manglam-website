@@ -1,0 +1,71 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Manglam — Logo Animation (sandbox)</title>
+  <style>
+    * { margin: 0; padding: 0; box-sizing: border-box; }
+    body {
+      min-height: 100vh;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      background: #0b0d18;            /* swap to a cloud image to test over the hero */
+      /* background: url('New2/00060.jpg') center/cover; */
+    }
+
+    /* ===== metallic 3D logo ===== */
+    .hero-logo {
+      position: relative;
+      width: min(60vw, 620px);
+      aspect-ratio: 951.98 / 126.01;
+      filter: drop-shadow(0 9px 14px rgba(8, 4, 0, .5));
+    }
+    .hero-logo__svg { width: 100%; height: 100%; display: block; overflow: visible; }
+
+    /* small, gentle floating motion (on the SVG — the container has a filter) */
+    .hero-logo__svg {
+      animation: heroFloat 3.2s ease-in-out infinite;
+    }
+    @keyframes heroFloat {
+      0%, 100% { transform: translateY(28px); }
+      50%      { transform: translateY(-28px); }
+    }
+  </style>
+</head>
+<body>
+
+  <!-- metallic 3D brand mark -->
+  <div class="hero-logo" aria-label="Manglam">
+    <svg class="hero-logo__svg" viewBox="0 0 951.98 126.01" preserveAspectRatio="none" xmlns="http://www.w3.org/2000/svg">
+      <defs>
+        <linearGradient id="goldChrome" x1="0" y1="0" x2="0" y2="1">
+          <stop offset="0" stop-color="#fffbe9"/>
+          <stop offset=".22" stop-color="#f4d272"/>
+          <stop offset=".50" stop-color="#d7a23c"/>
+          <stop offset=".78" stop-color="#9a6310"/>
+          <stop offset="1" stop-color="#5e3d06"/>
+        </linearGradient>
+        <filter id="logo3d" x="-30%" y="-120%" width="160%" height="340%">
+          <feGaussianBlur in="SourceAlpha" stdDeviation="3.4" result="blur"/>
+          <feSpecularLighting in="blur" surfaceScale="11" specularConstant="1.45" specularExponent="26" lighting-color="#ffffff" result="spec">
+            <fePointLight x="476" y="-200" z="320"/>
+          </feSpecularLighting>
+          <feComposite in="spec" in2="SourceAlpha" operator="in" result="specClip"/>
+          <feComposite in="SourceGraphic" in2="specClip" operator="arithmetic" k1="0" k2="1" k3="1" k4="0"/>
+        </filter>
+        <clipPath id="roofClip">
+          <polygon points="475.99 0 0 118.2 3.04 126.01 475.99 40.48 948.95 126.01 951.98 118.2 475.99 0"/>
+        </clipPath>
+      </defs>
+
+      <!-- gold metal face -->
+      <polygon points="475.99 0 0 118.2 3.04 126.01 475.99 40.48 948.95 126.01 951.98 118.2 475.99 0" fill="url(#goldChrome)" filter="url(#logo3d)"/>
+      <!-- bright rim -->
+      <polygon points="475.99 0 0 118.2 3.04 126.01 475.99 40.48 948.95 126.01 951.98 118.2 475.99 0" fill="none" stroke="#fff6d2" stroke-width="1.6" stroke-opacity=".75" clip-path="url(#roofClip)"/>
+    </svg>
+  </div>
+
+</body>
+</html>
